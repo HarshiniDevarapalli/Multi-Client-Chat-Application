@@ -35,7 +35,7 @@ def handle_client(conn, addr):
     pass
 
 def start():
-    
+
     server.listen()
 
     print(f"[LISTENING] Server is listening on {SERVER}")
@@ -53,6 +53,6 @@ def start():
 
         thread.start()
 
-    pass
+start()
 
 
