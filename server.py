@@ -12,27 +12,63 @@ server.bind(ADDR)
 
 clients = []
 
+def receive_exact(conn, size):
+
+    data = b''
+
+    while len(data) < size:
+
+        chunk = conn.recv(size - len(data))
+        if not chunk:
+            return None
+
+        data += chunk
+
+    return data
+
+
+def broadcast(message, sender):
+
+    msg_length = len(message)
+
+    header = str(msg_length).encode(FORMAT)
+    header += b' ' * (HEADER - len(header))
+
+    packet = header + message
+
+    for client in clients:
+        if client != sender:
+            try:
+                client.sendall(packet)
+            except OSError:
+                pass
+
 def handle_client(conn, addr):
 
     print(f"[NEW CONNECTION] {addr} connected.")
-    connected = True
 
-    while connected:
-        msg_length = conn.recv(HEADER).decode(FORMAT)
-        if msg_length:
-            msg_length = int(msg_length)
-            msg = conn.recv(msg_length).decode(FORMAT)
+    while True:
 
-            if not msg:
-                connected = False
-                break
+        header = receive_exact(conn, HEADER)
+        if header is None:
+            break
 
-            print(msg)
+        msg_length = int(header.decode(FORMAT).strip())
+        msg = receive_exact(conn, msg_length)
 
-    conn.close()
-    print(f"[DISCONNECTED] {addr}")
+        if msg is None:
+            break
 
-    pass
+        message = msg.decode(FORMAT)
+
+        print(f"[{addr}] {message}")
+        broadcast(msg, conn)
+
+    if conn in clients:
+        clients.remove(conn)
+
+        conn.close()
+        print(f"[DISCONNECTED] {addr}")
 
 def start():
 
@@ -46,11 +82,7 @@ def start():
 
         clients.append(conn)
 
-        thread = threading.Thread(
-            target=handle_client,
-            args=(conn, addr)
-        )
-
+        thread = threading.Thread( target=handle_client, args=(conn, addr))
         thread.start()
 
 start()
